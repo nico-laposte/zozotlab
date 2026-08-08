@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Zozotlab — Éditeur spectral de sibilantes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B1210;
+    --panel:#101A17;
+    --panel-2:#0D1614;
+    --line:#22322C;
+    --text:#E7EEEA;
+    --muted:#7E9490;
+    --signal:#4FD1AE;
+    --signal-dim:#2C6E5C;
+    --amber:#F2A65A;
+    --amber-dim:#7A5530;
+    --danger:#E17B6B;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(79,209,174,0.06), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:'IBM Plex Sans', system-ui, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding-bottom:64px;
+  }
+  .wrap{max-width:720px;margin:0 auto;padding:28px 18px 0;}
+  header{margin-bottom:22px;}
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--signal); margin-bottom:10px; display:flex; align-items:center; gap:8px;
+  }
+  .eyebrow::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--signal);box-shadow:0 0 8px var(--signal);}
+  h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:clamp(28px,6vw,38px);
+    line-height:1.05;
+    margin:0 0 12px;
+    letter-spacing:-0.01em;
+  }
+  h1 em{font-style:normal;color:var(--signal);}
+  .lede{color:var(--muted);font-size:14.5px;line-height:1.55;max-width:56ch;margin:0;}
+  .caveat{
+    margin-top:14px;
+    border-left:2px solid var(--amber-dim);
+    padding:8px 12px;
+    font-size:12.5px;
+    color:var(--muted);
+    background:rgba(242,166,90,0.05);
+    border-radius:0 6px 6px 0;
+  }
+  .caveat b{color:var(--amber);font-weight:600;}
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:18px;
+    margin-top:16px;
+  }
+  .panel h2{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:13px;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--muted); margin:0 0 14px; font-weight:500;
+  }
+
+  /* File drop */
+  .drop{
+    border:1.5px dashed var(--line);
+    border-radius:8px;
+    padding:22px 16px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s, background .15s;
+  }
+  .drop:active, .drop.drag{border-color:var(--signal); background:rgba(79,209,174,0.04);}
+  .drop .icon{font-family:'IBM Plex Mono',monospace; font-size:22px; color:var(--signal); margin-bottom:6px;}
+  .drop .main{font-size:14px; font-weight:500;}
+  .drop .sub{font-size:12px; color:var(--muted); margin-top:4px;}
+  input[type=file]{display:none;}
+  .filename{
+    margin-top:10px; font-family:'IBM Plex Mono',monospace; font-size:12px;
+    color:var(--signal); word-break:break-all;
+  }
+
+  /* controls */
+  .field{margin-bottom:16px;}
+  .field:last-child{margin-bottom:0;}
+  .field label{
+    display:flex; justify-content:space-between; align-items:baseline;
+    font-size:13px; color:var(--text); margin-bottom:8px; font-weight:500;
+  }
+  .field label .val{font-family:'IBM Plex Mono',monospace; color:var(--signal); font-size:12px;}
+
+  .toggle-row{display:flex; gap:8px;}
+  .toggle-btn{
+    flex:1; padding:12px 10px; border-radius:8px; border:1px solid var(--line);
+    background:var(--panel-2); color:var(--muted); font-family:'IBM Plex Sans';
+    font-size:13.5px; font-weight:500; cursor:pointer; transition:all .15s;
+    text-align:center;
+  }
+  .toggle-btn.active{
+    border-color:var(--signal); color:var(--bg); background:var(--signal);
+    box-shadow:0 0 0 1px var(--signal), 0 4px 14px -4px rgba(79,209,174,.5);
+  }
+
+  input[type=range]{
+    -webkit-appearance:none; width:100%; height:4px; border-radius:2px;
+    background:var(--line); outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:16px; height:16px; border-radius:50%;
+    background:var(--signal); cursor:pointer; border:2px solid var(--bg);
+    box-shadow:0 0 0 1px var(--signal);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:16px; height:16px; border-radius:50%; background:var(--signal);
+    border:2px solid var(--bg); box-shadow:0 0 0 1px var(--signal); cursor:pointer;
+  }
+
+  .btn-main{
+    width:100%; padding:15px; border:none; border-radius:8px;
+    background:var(--signal); color:#06110D; font-weight:600; font-size:15px;
+    font-family:'Space Grotesk',sans-serif; letter-spacing:.01em;
+    cursor:pointer; margin-top:6px;
+    transition:transform .1s, opacity .15s;
+  }
+  .btn-main:active{transform:scale(0.985);}
+  .btn-main:disabled{opacity:.4; cursor:not-allowed;}
+  .btn-main.secondary{
+    background:transparent; border:1px solid var(--line); color:var(--text);
+  }
+
+  .status{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--muted);
+    margin-top:10px; min-height:16px;
+  }
+  .status.err{color:var(--danger);}
+  .progress{
+    height:3px; background:var(--line); border-radius:2px; overflow:hidden; margin-top:8px;
+    display:none;
+  }
+  .progress.show{display:block;}
+  .progress-bar{height:100%; width:0%; background:var(--signal); transition:width .2s;}
+
+  /* results */
+  #results{display:none;}
+  .wave-wrap{position:relative;}
+  #wave{width:100%; height:120px; display:block; border-radius:6px; background:var(--panel-2);}
+  #selectionOverlay{
+    position:absolute; top:0; left:0; width:100%; height:120px;
+    touch-action:none; cursor:crosshair;
+  }
+  .ab-panel{
+    margin-top:16px; padding-top:16px; border-top:1px dashed var(--line);
+  }
+  .legend{display:flex; gap:16px; margin-top:8px; font-size:11.5px; color:var(--muted);}
+  .legend span{display:inline-flex; align-items:center; gap:5px;}
+  .swatch{width:9px;height:9px;border-radius:2px;}
+
+  /* frequency dial signature element */
+  .dial{margin-top:8px;}
+  .dial-track{
+    position:relative; height:34px; border-radius:6px; overflow:hidden;
+    background:linear-gradient(90deg, rgba(242,166,90,0.18) 0%, rgba(242,166,90,0.18) 42%, rgba(79,209,174,0.05) 55%, rgba(79,209,174,0.22) 100%);
+    border:1px solid var(--line);
+  }
+  .dial-zone-label{
+    position:absolute; top:50%; transform:translateY(-50%); font-family:'IBM Plex Mono',monospace;
+    font-size:9.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted);
+  }
+  .marker{
+    position:absolute; top:0; bottom:0; width:2px; background:var(--text);
+  }
+  .marker::after{
+    content:attr(data-label);
+    position:absolute; top:-18px; left:50%; transform:translateX(-50%);
+    font-family:'IBM Plex Mono',monospace; font-size:10px; white-space:nowrap;
+  }
+  .marker.before{background:var(--amber);}
+  .marker.before::after{color:var(--amber);}
+  .marker.after{background:var(--signal);}
+  .marker.after::after{color:var(--signal); top:auto; bottom:-18px;}
+  .axis-ticks{display:flex; justify-content:space-between; font-family:'IBM Plex Mono',monospace; font-size:9.5px; color:var(--muted); margin-top:22px;}
+
+  .metrics{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px;}
+  .metric{
+    background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:10px 12px;
+  }
+  .metric .k{font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em;}
+  .metric .v{font-family:'IBM Plex Mono',monospace; font-size:16px; color:var(--text); margin-top:3px;}
+  .metric .v small{color:var(--muted); font-size:11px;}
+
+  audio{width:100%; margin-top:6px; height:36px;}
+  .players{display:grid; gap:14px; margin-top:16px;}
+  .player-label{font-size:12px; color:var(--muted); margin-bottom:4px; font-weight:500;}
+  .custom-player{
+    display:flex; align-items:center; gap:10px;
+    background:var(--panel-2); border:1px solid var(--line); border-radius:8px;
+    padding:8px 10px;
+  }
+  .play-btn{
+    width:34px; height:34px; border-radius:50%; flex-shrink:0;
+    border:1px solid var(--signal); background:transparent; color:var(--signal);
+    font-size:12px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  }
+  .play-btn:disabled{opacity:.35; cursor:not-allowed; border-color:var(--line); color:var(--muted);}
+  .player-bar{flex:1; height:4px; background:var(--line); border-radius:2px; overflow:hidden;}
+  .player-progress{height:100%; width:0%; background:var(--signal);}
+  .player-time{font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--muted); min-width:82px; text-align:right;}
+
+  footer{margin-top:28px; text-align:center; font-size:11px; color:var(--muted); font-family:'IBM Plex Mono',monospace;}
+  #unlock-audio{display:none;}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Prototype de recherche · traitement local, dans le navigateur</div>
+    <h1>Éditeur spectral de <em>sibilantes</em></h1>
+    <p class="lede">Ajoute ou atténue un zozotement ([s]/[z] → réalisation interdentale) sur un enregistrement, en déplaçant le centre de gravité spectral des segments frictifs détectés.</p>
+    <div class="caveat"><b>Limite méthodologique :</b> la détection des segments /s/,/z/ est heuristique (moments spectraux + ZCR par trame), pas un alignement phonétique validé. À utiliser comme outil exploratoire, pas comme instrument diagnostique.</div>
+  </header>
+
+  <div class="panel">
+    <h2>01 · Fichier source</h2>
+    <div class="drop" id="drop">
+      <div class="icon">▲</div>
+      <div class="main">Charger un enregistrement</div>
+      <div class="sub">MP3, WAV, M4A, FLAC, AAC, OGG — traité en mono</div>
+      <input type="file" id="fileInput" accept=".mp3,.wav,.wave,.m4a,.flac,.aac,.ogg,.oga,audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a,audio/flac,audio/aac,audio/ogg">
+    </div>
+    <div class="filename" id="filename"></div>
+  </div>
+
+  <div class="panel">
+    <h2>02 · Direction de l'effet</h2>
+    <div class="field">
+      <div class="toggle-row">
+        <div class="toggle-btn active" data-mode="add">Ajouter un zozotement</div>
+        <div class="toggle-btn" data-mode="remove">Réduire un zozotement</div>
+      </div>
+    </div>
+    <div class="field">
+      <label>Intensité <span class="val" id="intensityVal">60%</span></label>
+      <input type="range" id="intensity" min="0" max="100" value="60">
+    </div>
+    <div class="field">
+      <label>Sensibilité de détection /s/,/z/ <span class="val" id="sensVal">3200 Hz</span></label>
+      <input type="range" id="sensitivity" min="1800" max="4800" value="3200" step="50">
+    </div>
+    <div class="field">
+      <label>Algorithme (mode « Ajouter »)</label>
+      <div class="toggle-row">
+        <div class="toggle-btn" data-algo="classic">Classique</div>
+        <div class="toggle-btn active" data-algo="aggressive">Renforcé</div>
+        <div class="toggle-btn" data-algo="shift">Fort</div>
+        <div class="toggle-btn" data-algo="sourd">Sourd</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>03 · Traitement</h2>
+    <button class="btn-main" id="processBtn" disabled>Charger un fichier d'abord</button>
+    <div class="progress" id="progressWrap"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="panel" id="results">
+    <h2>04 · Résultat</h2>
+
+    <div class="wave-wrap">
+      <canvas id="wave" width="1200" height="240"></canvas>
+      <canvas id="selectionOverlay" width="1200" height="240"></canvas>
+    </div>
+    <div class="legend">
+      <span><span class="swatch" style="background:var(--amber)"></span>segments /s/,/z/ détectés</span>
+      <span><span class="swatch" style="background:var(--signal)"></span>signal</span>
+    </div>
+
+    <div class="ab-panel" id="abPanel">
+      <div class="field" style="margin-bottom:12px;">
+        <label>Test A/B — zone sélectionnée <span class="val" id="abSelectionLabel">piste complète</span></label>
+      </div>
+      <p class="lede" style="font-size:12px; margin:-4px 0 12px;">Glisse sur la forme d'onde pour choisir une zone, puis lis-la en boucle en basculant avant/après à la même position.</p>
+      <div class="toggle-row">
+        <button class="btn-main secondary" id="abLoopBtn" style="flex:1;">▶ Lire en boucle</button>
+        <button class="btn-main secondary" id="abResetBtn" style="flex:0 0 auto; padding-left:16px; padding-right:16px;">Zone complète</button>
+      </div>
+      <button class="btn-main" id="abSwitchBtn" style="margin-top:10px;" disabled>Écoute : Original</button>
+    </div>
+
+    <div class="dial">
+      <div class="dial-track" id="dialTrack">
+        <div class="dial-zone-label" style="left:8px;">interdentale</div>
+        <div class="dial-zone-label" style="right:8px;">alvéolaire</div>
+      </div>
+      <div class="axis-ticks"><span>1500 Hz</span><span>10000 Hz</span></div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <div class="k">Centre de gravité — avant</div>
+        <div class="v" id="mCentroidBefore">—</div>
+      </div>
+      <div class="metric">
+        <div class="k">Centre de gravité — après</div>
+        <div class="v" id="mCentroidAfter">—</div>
+      </div>
+      <div class="metric">
+        <div class="k">Segments traités</div>
+        <div class="v" id="mCoverage">—</div>
+      </div>
+      <div class="metric">
+        <div class="k">Décalage spectral</div>
+        <div class="v" id="mShift">—</div>
+      </div>
+    </div>
+
+    <div class="players">
+      <div>
+        <div class="player-label">Original</div>
+        <div class="custom-player">
+          <button class="play-btn" id="playOriginalBtn" disabled>▶</button>
+          <div class="player-bar"><div class="player-progress" id="origProgress"></div></div>
+          <span class="player-time" id="origTime">0:00 / 0:00</span>
+        </div>
+      </div>
+      <div>
+        <div class="player-label">Traité</div>
+        <div class="custom-player">
+          <button class="play-btn" id="playProcessedBtn" disabled>▶</button>
+          <div class="player-bar"><div class="player-progress" id="procProgress"></div></div>
+          <span class="player-time" id="procTime">0:00 / 0:00</span>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-main secondary" id="downloadBtn" style="margin-top:14px;">Télécharger le WAV traité</button>
+  </div>
+
+  <footer>zozotlab · analyse par moments spectraux (Forrest et al. 1988) · FFT locale, aucun envoi réseau</footer>
+</div>
+
+<audio id="unlock-audio" loop playsinline></audio>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- state ----------
+  let audioCtx = null;
+  let decodedBuffer = null;
+  let mode = 'add';
+  let algoVariant = 'aggressive';
+  let processedBlobUrl = null;
+  let audioUnlocked = false;
+
+  const el = (id) => document.getElementById(id);
+  const fileInput = el('fileInput');
+  const drop = el('drop');
+  const filenameEl = el('filename');
+  const processBtn = el('processBtn');
+  const statusEl = el('status');
+  const progressWrap = el('progressWrap');
+  const progressBar = el('progressBar');
+  const intensitySlider = el('intensity');
+  const sensSlider = el('sensitivity');
+  const intensityVal = el('intensityVal');
+  const sensVal = el('sensVal');
+  const resultsPanel = el('results');
+  const waveCanvas = el('wave');
+  const selectionOverlay = el('selectionOverlay');
+  const abPanel = el('abPanel');
+  const abSelectionLabel = el('abSelectionLabel');
+  const abLoopBtn = el('abLoopBtn');
+  const abResetBtn = el('abResetBtn');
+  const abSwitchBtn = el('abSwitchBtn');
+  const dialTrack = el('dialTrack');
+  const downloadBtn = el('downloadBtn');
+  const playOriginalBtn = el('playOriginalBtn');
+  const origProgress = el('origProgress');
+  const origTime = el('origTime');
+  const playProcessedBtn = el('playProcessedBtn');
+  const procProgress = el('procProgress');
+  const procTime = el('procTime');
+  const silentAudio = el('unlock-audio');
+
+  // ---------- iOS silent-mode audio unlock ----------
+  function makeSilentWavDataUrl(){
+    const sr = 8000, dur = 0.3;
+    const n = Math.floor(sr*dur);
+    const buf = new ArrayBuffer(44 + n*2);
+    const view = new DataView(buf);
+    function ws(o,s){ for(let i=0;i<s.length;i++) view.setUint8(o+i, s.charCodeAt(i)); }
+    ws(0,'RIFF'); view.setUint32(4,36+n*2,true); ws(8,'WAVE');
+    ws(12,'fmt '); view.setUint32(16,16,true); view.setUint16(20,1,true);
+    view.setUint16(22,1,true); view.setUint32(24,sr,true); view.setUint32(28,sr*2,true);
+    view.setUint16(32,2,true); view.setUint16(34,16,true);
+    ws(36,'data'); view.setUint32(40,n*2,true);
+    // samples already zero (silence)
+    let binary=''; const bytes = new Uint8Array(buf);
+    for(let i=0;i<bytes.length;i++) binary += String.fromCharCode(bytes[i]);
+    return 'data:audio/wav;base64,' + btoa(binary);
+  }
+  silentAudio.src = makeSilentWavDataUrl();
+  silentAudio.volume = 0;
+
+  function unlockAudio(){
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    const p = silentAudio.play();
+    if (p && p.catch) p.catch(()=>{ audioUnlocked = false; });
+  }
+  document.addEventListener('touchend', unlockAudio, {once:true});
+  document.addEventListener('click', unlockAudio, {once:true});
+
+  // ---------- UI wiring ----------
+  drop.addEventListener('click', () => fileInput.click());
+  drop.addEventListener('dragover', (e)=>{e.preventDefault(); drop.classList.add('drag');});
+  drop.addEventListener('dragleave', ()=> drop.classList.remove('drag'));
+  drop.addEventListener('drop', (e)=>{
+    e.preventDefault(); drop.classList.remove('drag');
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', (e)=>{
+    if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+  });
+
+  document.querySelectorAll('[data-mode]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('[data-mode]').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+    });
+  });
+  document.querySelectorAll('[data-algo]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('[data-algo]').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      algoVariant = btn.dataset.algo;
+    });
+  });
+
+  intensitySlider.addEventListener('input', ()=> intensityVal.textContent = intensitySlider.value + '%');
+  sensSlider.addEventListener('input', ()=> sensVal.textContent = sensSlider.value + ' Hz');
+
+  function setStatus(msg, isErr){
+    statusEl.textContent = msg || '';
+    statusEl.classList.toggle('err', !!isErr);
+  }
+
+  async function handleFile(file){
+    setStatus('Décodage…');
+    filenameEl.textContent = file.name;
+    processBtn.disabled = true;
+    processBtn.textContent = 'Décodage…';
+    resultsPanel.style.display = 'none';
+    abPlayer.stop();
+    abPanel.style.display = 'none';
+    try{
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const arrBuf = await file.arrayBuffer();
+      const buf = await audioCtx.decodeAudioData(arrBuf.slice(0));
+      decodedBuffer = buf;
+      const durMin = (buf.duration/60).toFixed(2);
+      setStatus(`Chargé : ${buf.duration.toFixed(1)} s, ${buf.sampleRate} Hz, ${buf.numberOfChannels} canal(aux).`);
+      processBtn.disabled = false;
+      processBtn.textContent = 'Traiter le fichier';
+      originalPlayer.setBuffer(decodedBuffer);
+      if (buf.duration > 240){
+        setStatus(statusEl.textContent + ' — fichier long : le traitement peut prendre du temps sur mobile.');
+      }
+    }catch(err){
+      console.error(err);
+      setStatus('Décodage impossible pour ce fichier/navigateur. Essayez un MP3 ou un WAV.', true);
+      processBtn.disabled = true;
+      processBtn.textContent = 'Charger un fichier d\'abord';
+    }
+  }
+
+  // ---------- DSP: FFT ----------
+  function fft(re, im){
+    const n = re.length;
+    for (let i=1, j=0; i<n; i++){
+      let bit = n>>1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i<j){
+        let t=re[i]; re[i]=re[j]; re[j]=t;
+        t=im[i]; im[i]=im[j]; im[j]=t;
+      }
+    }
+    for (let len=2; len<=n; len<<=1){
+      const ang = -2*Math.PI/len;
+      const wr0 = Math.cos(ang), wi0 = Math.sin(ang);
+      for (let i=0; i<n; i+=len){
+        let curWr=1, curWi=0;
+        const half = len>>1;
+        for (let j=0; j<half; j++){
+          const ai = i+j, bi = i+j+half;
+          const ur=re[ai], ui=im[ai];
+          const vr = re[bi]*curWr - im[bi]*curWi;
+          const vi = re[bi]*curWi + im[bi]*curWr;
+          re[ai]=ur+vr; im[ai]=ui+vi;
+          re[bi]=ur-vr; im[bi]=ui-vi;
+          const nwr = curWr*wr0 - curWi*wi0;
+          const nwi = curWr*wi0 + curWi*wr0;
+          curWr=nwr; curWi=nwi;
+        }
+      }
+    }
+  }
+  function ifft(re, im){
+    const n = re.length;
+    for (let i=0;i<n;i++) im[i] = -im[i];
+    fft(re, im);
+    for (let i=0;i<n;i++){ re[i] = re[i]/n; im[i] = -im[i]/n; }
+  }
+
+  function hann(N){
+    const w = new Float32Array(N);
+    for (let i=0;i<N;i++) w[i] = 0.5 - 0.5*Math.cos(2*Math.PI*i/(N-1));
+    return w;
+  }
+
+  function gainAt(freq, mode, intensity, algoVariant){
+    if (mode === 'add'){
+      if (algoVariant === 'classic'){
+        if (freq < 2000) return 1;
+        const t = Math.min(1, (freq-2000)/6000);
+        return Math.max(0.05, 1 - t*intensity*0.85);
+      }
+      if (algoVariant === 'sourd'){
+        if (freq < 800) return 1;
+        const t = Math.min(1, (freq-800)/3000);
+        let g = 1 - Math.pow(t, 1.2)*intensity*1.3;
+        if (freq > 3000) g *= (1 - intensity*0.97);
+        return Math.max(0.01, g);
+      }
+      if (algoVariant === 'shift'){
+        return 1; // handled via spectral resampling, not a per-bin gain curve
+      }
+      // "aggressive": steeper rolloff + near-total suppression above ~6.5kHz at high intensity
+      if (freq < 1500) return 1;
+      const t = Math.min(1, (freq-1500)/5000);
+      const steep = Math.pow(t, 1.5);
+      let g = 1 - steep*intensity*1.15;
+      if (freq > 6500) g *= (1 - intensity*0.9);
+      return Math.max(0.02, g);
+    } else {
+      if (freq < 1500) return 1;
+      const bell = Math.exp(-Math.pow((freq-6000)/2500, 2));
+      return 1 + bell*intensity*1.4;
+    }
+  }
+
+  // ---------- main processing pipeline ----------
+  async function processBuffer(buffer, mode, intensity01, thresholdHz, algoVariant, onProgress){
+    const sr = buffer.sampleRate;
+    // downmix to mono
+    const chCount = buffer.numberOfChannels;
+    const len = buffer.length;
+    const mono = new Float32Array(len);
+    for (let c=0; c<chCount; c++){
+      const data = buffer.getChannelData(c);
+      for (let i=0;i<len;i++) mono[i] += data[i]/chCount;
+    }
+
+    const N = 1024;
+    const hop = 512;
+    const win = hann(N);
+    const padded = new Float32Array(len + N);
+    padded.set(mono, 0);
+    const numFrames = Math.floor((padded.length - N)/hop) + 1;
+
+    const output = new Float32Array(padded.length);
+    const envelope = new Float32Array(padded.length);
+
+    const freqs = new Float32Array(N/2+1);
+    for (let i=0;i<=N/2;i++) freqs[i] = i*sr/N;
+
+    let centroidBeforeSum=0, centroidAfterSum=0, classifiedCount=0;
+
+    const re = new Float32Array(N), im = new Float32Array(N);
+    const magNew = new Float32Array(N/2+1);
+    const phase = new Float32Array(N/2+1);
+    const magOrig = new Float32Array(N/2+1);
+
+    for (let f=0; f<numFrames; f++){
+      const start = f*hop;
+      // classification on raw frame (unwindowed) for ZCR, windowed for spectrum
+      let zc = 0, prevSign = 0;
+      for (let i=0;i<N;i++){
+        const s = padded[start+i];
+        re[i] = s * win[i];
+        im[i] = 0;
+        const sign = s >= 0 ? 1 : -1;
+        if (i>0 && sign !== prevSign) zc++;
+        prevSign = sign;
+      }
+      const zcr = zc / N;
+
+      fft(re, im);
+
+      let sumMag=0, sumFMag=0, sumHigh=0;
+      for (let i=0;i<=N/2;i++){
+        const m = Math.sqrt(re[i]*re[i] + im[i]*im[i]);
+        magOrig[i] = m;
+        phase[i] = Math.atan2(im[i], re[i]);
+        sumMag += m;
+        sumFMag += m*freqs[i];
+        if (freqs[i] > 4000) sumHigh += m;
+      }
+      const centroid = sumMag > 1e-9 ? sumFMag/sumMag : 0;
+      const highRatio = sumMag > 1e-9 ? sumHigh/sumMag : 0;
+      const isSibilant = centroid > thresholdHz && highRatio > 0.20 && zcr > 0.10 && sumMag > 1e-6;
+
+      if (isSibilant){
+        classifiedCount++;
+        centroidBeforeSum += centroid;
+
+        if (mode === 'add' && algoVariant === 'shift'){
+          // frequency-axis compression: pulls higher-frequency friction content
+          // down towards the interdental range, preserving sharpness (no smoothing/attenuation)
+          const shiftFactor = 1 + intensity01*1.8;
+          for (let i=0;i<=N/2;i++){
+            const srcBin = i*shiftFactor;
+            if (srcBin >= N/2){ magNew[i] = 0; continue; }
+            const i0 = Math.floor(srcBin), i1 = Math.min(N/2, i0+1);
+            const frac = srcBin - i0;
+            magNew[i] = magOrig[i0]*(1-frac) + magOrig[i1]*frac;
+          }
+          const boost = 1 + intensity01*0.3;
+          for (let i=0;i<=N/2;i++) magNew[i] *= boost;
+        } else {
+          for (let i=0;i<=N/2;i++){
+            magNew[i] = magOrig[i] * gainAt(freqs[i], mode, intensity01, algoVariant);
+          }
+          if (mode === 'add'){
+            // spectral smoothing -> diffuse the peak
+            const tmp = magNew.slice();
+            const smoothWeight = algoVariant === 'sourd' ? 0.97 : (algoVariant === 'aggressive' ? 0.85 : 0.6);
+            for (let i=1;i<N/2;i++){
+              const avg = (tmp[i-1]+tmp[i]+tmp[i+1])/3;
+              magNew[i] = tmp[i]*(1-intensity01*smoothWeight) + avg*(intensity01*smoothWeight);
+            }
+            if (algoVariant === 'aggressive' || algoVariant === 'sourd'){
+              // overall amplitude reduction -> mimics the weaker friction of an interdental release
+              const ampScale = 1 - intensity01*(algoVariant === 'sourd' ? 0.55 : 0.35);
+              for (let i=0;i<=N/2;i++) magNew[i] *= ampScale;
+            }
+          } else {
+            // contrast enhancement -> sharpen the peak in 2-8kHz band
+            const tmp = magNew.slice();
+            const w2 = 4;
+            for (let i=w2;i<N/2-w2;i++){
+              if (freqs[i] < 2000 || freqs[i] > 8500) continue;
+              let localSum=0;
+              for (let k=-w2;k<=w2;k++) localSum += tmp[i+k];
+              const localMean = localSum/(2*w2+1);
+              magNew[i] = Math.max(0, tmp[i] + (tmp[i]-localMean)*intensity01*0.8);
+            }
+          }
+        }
+
+        let sMag=0, sFMag=0;
+        for (let i=0;i<=N/2;i++){ sMag+=magNew[i]; sFMag+=magNew[i]*freqs[i]; }
+        centroidAfterSum += sMag>1e-9 ? sFMag/sMag : 0;
+
+        for (let i=0;i<=N/2;i++){
+          re[i] = magNew[i]*Math.cos(phase[i]);
+          im[i] = magNew[i]*Math.sin(phase[i]);
+        }
+        im[0] = 0;
+        im[N/2] = 0;
+        for (let i=1;i<N/2;i++){
+          re[N-i] = re[i];
+          im[N-i] = -im[i];
+        }
+      }
+      // else: re/im already hold the (unmodified) windowed spectrum
+
+      ifft(re, im);
+
+      for (let i=0;i<N;i++){
+        output[start+i] += re[i]*win[i];
+        envelope[start+i] += win[i]*win[i];
+      }
+
+      if (onProgress && (f % 400 === 0)){
+        onProgress(f/numFrames);
+        await new Promise(r=>setTimeout(r,0));
+      }
+    }
+
+    for (let i=0;i<output.length;i++){
+      output[i] = output[i] / (envelope[i] + 1e-8);
+    }
+    const trimmed = output.slice(0, len);
+    // safety clip
+    for (let i=0;i<trimmed.length;i++){
+      if (trimmed[i] > 1) trimmed[i] = 1;
+      if (trimmed[i] < -1) trimmed[i] = -1;
+    }
+
+    const coverage = numFrames > 0 ? classifiedCount/numFrames : 0;
+    const centroidBefore = classifiedCount > 0 ? centroidBeforeSum/classifiedCount : 0;
+    const centroidAfter = classifiedCount > 0 ? centroidAfterSum/classifiedCount : 0;
+
+    return { samples: trimmed, sampleRate: sr, coverage, centroidBefore, centroidAfter, classifiedCount };
+  }
+
+  function encodeWav(samples, sampleRate){
+    const buffer = new ArrayBuffer(44 + samples.length*2);
+    const view = new DataView(buffer);
+    function ws(o,s){ for(let i=0;i<s.length;i++) view.setUint8(o+i, s.charCodeAt(i)); }
+    ws(0,'RIFF'); view.setUint32(4,36+samples.length*2,true); ws(8,'WAVE');
+    ws(12,'fmt '); view.setUint32(16,16,true); view.setUint16(20,1,true);
+    view.setUint16(22,1,true); view.setUint32(24,sampleRate,true);
+    view.setUint32(28,sampleRate*2,true); view.setUint16(32,2,true); view.setUint16(34,16,true);
+    ws(36,'data'); view.setUint32(40,samples.length*2,true);
+    let offset=44;
+    for (let i=0;i<samples.length;i++){
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(offset, s<0 ? s*0x8000 : s*0x7FFF, true);
+      offset += 2;
+    }
+    return new Blob([view], {type:'audio/wav'});
+  }
+
+  function formatTime(s){
+    if (!isFinite(s) || s < 0) s = 0;
+    const m = Math.floor(s/60), sec = Math.floor(s%60);
+    return m + ':' + String(sec).padStart(2,'0');
+  }
+
+  function createPlayer(btn, progressEl, timeEl){
+    const state = { buffer:null, source:null, isPlaying:false, startedAt:0, pausedAt:0, raf:null };
+
+    function updateUI(){
+      const dur = state.buffer ? state.buffer.duration : 0;
+      let pos = state.isPlaying ? (audioCtx.currentTime - state.startedAt) : state.pausedAt;
+      if (pos > dur) pos = dur;
+      progressEl.style.width = dur > 0 ? (pos/dur*100) + '%' : '0%';
+      timeEl.textContent = formatTime(pos) + ' / ' + formatTime(dur);
+      if (state.isPlaying) state.raf = requestAnimationFrame(updateUI);
+    }
+
+    function stopSource(){
+      if (state.source){
+        state.source.onended = null;
+        try{ state.source.stop(); }catch(e){}
+        state.source.disconnect();
+        state.source = null;
+      }
+    }
+
+    function play(){
+      if (!state.buffer || state.isPlaying) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const src = audioCtx.createBufferSource();
+      src.buffer = state.buffer;
+      src.connect(audioCtx.destination);
+      const offset = state.pausedAt >= state.buffer.duration ? 0 : state.pausedAt;
+      src.onended = () => {
+        if (state.isPlaying){
+          state.isPlaying = false;
+          state.pausedAt = 0;
+          btn.textContent = '▶';
+          cancelAnimationFrame(state.raf);
+          updateUI();
+        }
+      };
+      src.start(0, offset);
+      state.startedAt = audioCtx.currentTime - offset;
+      state.source = src;
+      state.isPlaying = true;
+      btn.textContent = '⏸';
+      updateUI();
+    }
+
+    function pause(){
+      if (!state.isPlaying) return;
+      state.pausedAt = audioCtx.currentTime - state.startedAt;
+      stopSource();
+      state.isPlaying = false;
+      btn.textContent = '▶';
+      cancelAnimationFrame(state.raf);
+      updateUI();
+    }
+
+    btn.addEventListener('click', ()=>{
+      unlockAudio();
+      if (state.isPlaying) pause(); else play();
+    });
+
+    return {
+      setBuffer(buf){
+        stopSource();
+        state.buffer = buf;
+        state.isPlaying = false;
+        state.pausedAt = 0;
+        btn.disabled = !buf;
+        btn.textContent = '▶';
+        updateUI();
+      }
+    };
+  }
+
+  const originalPlayer = createPlayer(playOriginalBtn, origProgress, origTime);
+  const processedPlayer = createPlayer(playProcessedBtn, procProgress, procTime);
+
+  function createABLoopPlayer(){
+    const state = {
+      buffers: { original:null, processed:null },
+      totalDuration: 0,
+      selStart: 0, selEnd: 0,
+      node: null, isPlaying: false, startedAt: 0, activeKey: 'original'
+    };
+
+    function makeNode(key, offset){
+      const buf = state.buffers[key];
+      if (!buf) return null;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const node = audioCtx.createBufferSource();
+      node.buffer = buf;
+      node.loop = true;
+      node.loopStart = state.selStart;
+      node.loopEnd = state.selEnd;
+      node.connect(audioCtx.destination);
+      node.start(0, offset);
+      return node;
+    }
+
+    function stopNode(){
+      if (state.node){
+        try{ state.node.stop(); }catch(e){}
+        state.node.disconnect();
+        state.node = null;
+      }
+    }
+
+    function play(){
+      if (!state.buffers.original || !state.buffers.processed || state.isPlaying) return;
+      stopNode();
+      state.node = makeNode(state.activeKey, state.selStart);
+      state.startedAt = audioCtx.currentTime;
+      state.isPlaying = true;
+      abLoopBtn.textContent = '⏸ En boucle';
+    }
+
+    function stop(){
+      stopNode();
+      state.isPlaying = false;
+      abLoopBtn.textContent = '▶ Lire en boucle';
+    }
+
+    function switchSource(){
+      const otherKey = state.activeKey === 'original' ? 'processed' : 'original';
+      if (!state.buffers[otherKey]) return;
+      if (state.isPlaying){
+        const loopDur = Math.max(0.01, state.selEnd - state.selStart);
+        const elapsed = (audioCtx.currentTime - state.startedAt) % loopDur;
+        const offset = state.selStart + elapsed;
+        stopNode();
+        state.node = makeNode(otherKey, offset);
+        state.startedAt = audioCtx.currentTime - elapsed;
+      }
+      state.activeKey = otherKey;
+      abSwitchBtn.textContent = 'Écoute : ' + (otherKey === 'original' ? 'Original' : 'Traité');
+      abSwitchBtn.style.borderColor = otherKey === 'original' ? 'var(--amber)' : 'var(--signal)';
+      abSwitchBtn.style.background = otherKey === 'original' ? 'var(--amber)' : 'var(--signal)';
+    }
+
+    return {
+      setBuffers(original, processed, totalDuration){
+        stop();
+        state.buffers.original = original;
+        state.buffers.processed = processed;
+        state.totalDuration = totalDuration;
+        state.selStart = 0;
+        state.selEnd = totalDuration;
+        state.activeKey = 'original';
+        abSwitchBtn.textContent = 'Écoute : Original';
+        abSwitchBtn.style.borderColor = 'var(--amber)';
+        abSwitchBtn.style.background = 'var(--amber)';
+        abSwitchBtn.disabled = false;
+        abPanel.style.display = 'block';
+      },
+      setSelection(startSec, endSec){
+        const wasPlaying = state.isPlaying;
+        if (wasPlaying) stop();
+        state.selStart = Math.max(0, Math.min(startSec, endSec));
+        state.selEnd = Math.min(state.totalDuration, Math.max(startSec, endSec));
+        if (state.selEnd - state.selStart < 0.05){
+          state.selStart = 0;
+          state.selEnd = state.totalDuration;
+        }
+      },
+      getSelection(){ return { start: state.selStart, end: state.selEnd, total: state.totalDuration }; },
+      toggle(){ state.isPlaying ? stop() : play(); },
+      switchSource,
+      stop
+    };
+  }
+
+  const abPlayer = createABLoopPlayer();
+
+  function formatSelectionLabel(sel){
+    if (sel.total <= 0) return 'piste complète';
+    if (Math.abs(sel.end - sel.start - sel.total) < 0.05) return 'piste complète';
+    return formatTime(sel.start) + ' – ' + formatTime(sel.end);
+  }
+
+  function drawSelectionOverlay(){
+    const ctx = selectionOverlay.getContext('2d');
+    const W = selectionOverlay.width, H = selectionOverlay.height;
+    ctx.clearRect(0,0,W,H);
+    const sel = abPlayer.getSelection();
+    if (sel.total <= 0) return;
+    const isFull = Math.abs(sel.end - sel.start - sel.total) < 0.05;
+    if (isFull) return;
+    const x1 = (sel.start/sel.total)*W, x2 = (sel.end/sel.total)*W;
+    ctx.fillStyle = 'rgba(79,209,174,0.14)';
+    ctx.fillRect(x1, 0, x2-x1, H);
+    ctx.strokeStyle = 'rgba(79,209,174,0.7)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x1, 0, x2-x1, H);
+  }
+
+  let dragging = false, dragStartFrac = 0;
+  function fracFromEvent(e){
+    const rect = selectionOverlay.getBoundingClientRect();
+    const clientX = (e.touches ? e.touches[0].clientX : e.clientX);
+    return Math.max(0, Math.min(1, (clientX - rect.left)/rect.width));
+  }
+  function onDragStart(e){
+    const sel = abPlayer.getSelection();
+    if (sel.total <= 0) return;
+    dragging = true;
+    dragStartFrac = fracFromEvent(e);
+    e.preventDefault();
+  }
+  function onDragMove(e){
+    if (!dragging) return;
+    const sel = abPlayer.getSelection();
+    const f2 = fracFromEvent(e);
+    const start = Math.min(dragStartFrac, f2) * sel.total;
+    const end = Math.max(dragStartFrac, f2) * sel.total;
+    abPlayer.setSelection(start, end);
+    abSelectionLabel.textContent = formatSelectionLabel(abPlayer.getSelection());
+    drawSelectionOverlay();
+    e.preventDefault();
+  }
+  function onDragEnd(){ dragging = false; }
+  selectionOverlay.addEventListener('mousedown', onDragStart);
+  selectionOverlay.addEventListener('mousemove', onDragMove);
+  window.addEventListener('mouseup', onDragEnd);
+  selectionOverlay.addEventListener('touchstart', onDragStart, {passive:false});
+  selectionOverlay.addEventListener('touchmove', onDragMove, {passive:false});
+  selectionOverlay.addEventListener('touchend', onDragEnd);
+
+  abLoopBtn.addEventListener('click', ()=>{ unlockAudio(); abPlayer.toggle(); });
+  abSwitchBtn.addEventListener('click', ()=>{ unlockAudio(); abPlayer.switchSource(); });
+  abResetBtn.addEventListener('click', ()=>{
+    const sel = abPlayer.getSelection();
+    abPlayer.setSelection(0, sel.total);
+    abSelectionLabel.textContent = 'piste complète';
+    drawSelectionOverlay();
+  });
+
+  function drawWave(samples, sampleRate, thresholdHz){
+    const ctx = waveCanvas.getContext('2d');
+    const W = waveCanvas.width, H = waveCanvas.height;
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle = '#0D1614';
+    ctx.fillRect(0,0,W,H);
+
+    // re-run a light classification pass just for visualization markers
+    const N = 1024, hop = 512;
+    const win = hann(N);
+    const re = new Float32Array(N), im = new Float32Array(N);
+    const regions = [];
+    let inRegion=false, regionStart=0;
+    for (let start=0; start+N<=samples.length; start+=hop){
+      let zc=0, prevSign=0;
+      for (let i=0;i<N;i++){
+        const s = samples[start+i];
+        re[i]=s*win[i]; im[i]=0;
+        const sign = s>=0?1:-1;
+        if (i>0 && sign!==prevSign) zc++;
+        prevSign=sign;
+      }
+      const zcr = zc/N;
+      fft(re,im);
+      let sumMag=0,sumFMag=0,sumHigh=0;
+      for (let i=0;i<=N/2;i++){
+        const m=Math.sqrt(re[i]*re[i]+im[i]*im[i]);
+        const freq = i*sampleRate/N;
+        sumMag+=m; sumFMag+=m*freq;
+        if (freq>4000) sumHigh+=m;
+      }
+      const centroid = sumMag>1e-9?sumFMag/sumMag:0;
+      const highRatio = sumMag>1e-9?sumHigh/sumMag:0;
+      const isSib = centroid>thresholdHz && highRatio>0.20 && zcr>0.10 && sumMag>1e-6;
+      if (isSib && !inRegion){ inRegion=true; regionStart=start; }
+      if (!isSib && inRegion){ inRegion=false; regions.push([regionStart, start]); }
+    }
+    if (inRegion) regions.push([regionStart, samples.length]);
+
+    // draw region highlights
+    ctx.fillStyle = 'rgba(242,166,90,0.28)';
+    regions.forEach(([s,e])=>{
+      const x1 = (s/samples.length)*W, x2 = (e/samples.length)*W;
+      ctx.fillRect(x1, 0, Math.max(1,x2-x1), H);
+    });
+
+    // draw waveform
+    ctx.strokeStyle = '#4FD1AE';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    const step = Math.max(1, Math.floor(samples.length / W));
+    for (let x=0; x<W; x++){
+      const idx = x*step;
+      let min=1, max=-1;
+      for (let i=0;i<step && idx+i<samples.length;i++){
+        const v = samples[idx+i];
+        if (v<min) min=v;
+        if (v>max) max=v;
+      }
+      const y1 = H/2 + min*H/2*0.9;
+      const y2 = H/2 + max*H/2*0.9;
+      ctx.moveTo(x, y1);
+      ctx.lineTo(x, y2);
+    }
+    ctx.stroke();
+  }
+
+  function hzToPercent(hz){
+    const clamped = Math.max(1500, Math.min(10000, hz));
+    return ((clamped - 1500) / (10000 - 1500)) * 100;
+  }
+
+  processBtn.addEventListener('click', async ()=>{
+    unlockAudio();
+    if (!decodedBuffer) return;
+    processBtn.disabled = true;
+    processBtn.textContent = 'Traitement…';
+    progressWrap.classList.add('show');
+    progressBar.style.width = '0%';
+    setStatus('Analyse spectrale et resynthèse en cours…');
+
+    const intensity01 = parseInt(intensitySlider.value,10)/100;
+    const thresholdHz = parseInt(sensSlider.value,10);
+
+    try{
+      const result = await processBuffer(decodedBuffer, mode, intensity01, thresholdHz, algoVariant, (p)=>{
+        progressBar.style.width = Math.round(p*100)+'%';
+      });
+      progressBar.style.width = '100%';
+
+      const blob = encodeWav(result.samples, result.sampleRate);
+      if (processedBlobUrl) URL.revokeObjectURL(processedBlobUrl);
+      processedBlobUrl = URL.createObjectURL(blob);
+      const outBuffer = audioCtx.createBuffer(1, result.samples.length, result.sampleRate);
+      outBuffer.copyToChannel(result.samples, 0);
+      processedPlayer.setBuffer(outBuffer);
+      abPlayer.setBuffers(decodedBuffer, outBuffer, outBuffer.duration);
+      abSelectionLabel.textContent = 'piste complète';
+
+      drawWave(result.samples, result.sampleRate, thresholdHz);
+      drawSelectionOverlay();
+
+      el('mCentroidBefore').innerHTML = result.classifiedCount>0
+        ? Math.round(result.centroidBefore) + ' <small>Hz</small>'
+        : '—';
+      el('mCentroidAfter').innerHTML = result.classifiedCount>0
+        ? Math.round(result.centroidAfter) + ' <small>Hz</small>'
+        : '—';
+      el('mCoverage').innerHTML = Math.round(result.coverage*100) + '<small> % des trames</small>';
+      const shift = result.centroidAfter - result.centroidBefore;
+      el('mShift').innerHTML = (shift>=0?'+':'') + Math.round(shift) + ' <small>Hz</small>';
+
+      // dial markers
+      dialTrack.querySelectorAll('.marker').forEach(m=>m.remove());
+      if (result.classifiedCount>0){
+        const mBefore = document.createElement('div');
+        mBefore.className = 'marker before';
+        mBefore.style.left = hzToPercent(result.centroidBefore)+'%';
+        mBefore.setAttribute('data-label', 'avant '+Math.round(result.centroidBefore)+'Hz');
+        dialTrack.appendChild(mBefore);
+
+        const mAfter = document.createElement('div');
+        mAfter.className = 'marker after';
+        mAfter.style.left = hzToPercent(result.centroidAfter)+'%';
+        mAfter.setAttribute('data-label', 'après '+Math.round(result.centroidAfter)+'Hz');
+        dialTrack.appendChild(mAfter);
+      }
+
+      downloadBtn.onclick = ()=>{
+        const a = document.createElement('a');
+        a.href = processedBlobUrl;
+        a.download = 'zozotlab_' + mode + '.wav';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      };
+
+      resultsPanel.style.display = 'block';
+      setStatus(result.classifiedCount>0
+        ? `Terminé. ${result.classifiedCount} trame(s) classées /s/,/z/.`
+        : 'Terminé — aucune trame classée comme sibilante à ce seuil. Essayez de réduire la sensibilité.');
+    }catch(err){
+      console.error(err);
+      setStatus('Erreur pendant le traitement : ' + err.message, true);
+    }finally{
+      progressWrap.classList.remove('show');
+      processBtn.disabled = false;
+      processBtn.textContent = 'Traiter le fichier';
+    }
+  });
+})();
+</script>
+</body>
+</html>
